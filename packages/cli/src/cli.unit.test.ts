@@ -7,7 +7,8 @@ const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
 
 describe("hala --version", () => {
   it("prints the package version", () => {
-    const out = execFileSync(process.execPath, [cli, "--version"], { encoding: "utf8" });
+    // Run the bin file itself (shebang + executable bit), as `hala` would be invoked.
+    const out = execFileSync(cli, ["--version"], { encoding: "utf8" });
     expect(out.trim()).toBe(pkg.version);
   });
 });
