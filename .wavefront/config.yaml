@@ -1,0 +1,62 @@
+# .wavefront/config.yaml
+# Cấu hình một dự án. Commit vào repo. KHÔNG chứa secret.
+# Khởi tạo 22/12/2026 theo khuôn halagames-config (Hala Plugin, epic HAL-1870). Lệnh verify là NGUỒN DUY NHẤT;
+# CI (.github/workflows/verify.yml, thêm ở task HAL-1875) gọi đúng từng chuỗi.
+
+version: 1
+
+project:
+  name: Hala Plugin
+  code: HAL                 # prefix issue của tracker
+  language: vi              # ngôn ngữ tài liệu. Code/SQL/commit/PR luôn tiếng Anh.
+
+discovery:
+  mode: greenfield
+  acceptance_source: derived
+
+tracker:
+  adapter: linear
+  rules: halagames-linear
+  workspace: halagames
+  team: Halagames
+  # Board HAL dùng chung nhiều repo -> chỉ quét issue mang nhãn này.
+  scope: repo/hala-plugin
+  state_map:
+    backlog: Backlog
+    todo: Todo
+    in_progress: In Progress
+    review: In Review
+    done: Done
+    canceled: Canceled
+
+branches:
+  main: main
+  integration: dev
+  feature_prefix: "feat/"
+
+verify:
+  typecheck: "bun run --filter '*' typecheck"
+  unit: "bun run --filter '*' test:unit"
+  lint: "bun run lint"
+
+epics:
+  - code: LIB
+    short: Library
+    issue: HAL-1870
+
+orchestrator:
+  adapter: ao               # giữ như studio; T3 (hala.ts) đọc model_tiers, reviewer, t3.pools
+  project: hala-plugin
+  gate_script:
+  model_tiers:
+    mini: claude-haiku-5-5
+    cheap: claude-sonnet-5-5
+    default: null
+    strong: null
+  reviewer:
+    default: { provider: codex, model: gpt-6.1-terra, effort: medium }
+    strong:  { provider: codex, model: gpt-6.1-terra, effort: high }
+  t3:
+    pools:
+      code:   { limit: 5 }
+      review: { limit: 2 }
