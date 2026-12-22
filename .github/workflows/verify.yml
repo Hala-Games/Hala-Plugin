@@ -1,0 +1,46 @@
+name: verify
+
+# The three commands are copied verbatim from `.wavefront/config.yaml`
+# (`verify.*`), the single source of truth: change both in the same commit.
+#
+# `pull_request` has no `branches:` filter, so a PR into any base is verified.
+# `push` runs on `main` only: every change reaches `dev` through a PR that
+# already ran this workflow.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - run: bun install --frozen-lockfile
+
+      - name: typecheck
+        run: bun run --filter '*' typecheck
+
+      - name: unit
+        run: bun run --filter '*' test:unit
+
+      - name: lint
+        run: bun run lint
