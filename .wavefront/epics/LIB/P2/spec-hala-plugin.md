@@ -19,7 +19,7 @@ Build: `bun build --compile` cho darwin-arm64, darwin-x64, linux-x64, windows-x6
 
 ## Plugin nền `hala`
 
-`plugins/hala/`: `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.mcp.json` (Halagames MCP `https://mcp.halagames.com/mcp`), `scripts/` (CLI theo nền tảng), `skills/`:
+`plugins/hala/`: `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `.mcp.json` (Halagames MCP `https://mcp.halagames.com/mcp`), `scripts/` (không gói CLI 4 nền tảng, owner chốt 24/12/2026: `hala` và `hala.cmd` gọi CLI đã cài trên máy; `hala.mjs` dự phòng cho macOS và Linux, thêm lúc build), `skills/`:
 
 | Skill | Việc |
 |---|---|
