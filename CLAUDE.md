@@ -2,7 +2,7 @@
 
 Hướng dẫn cho agent làm việc trong repo này. Tài liệu tiếng Việt; code, commit, PR tiếng Anh.
 
-Đọc trước khi làm bất cứ task nào: `.wavefront/epics/LIB/P2/spec-hala-plugin.md`, `.wavefront/epics/LIB/P2/spec-distribution.md`, `.wavefront/epics/LIB/decisions.md`.
+Repo này để public: không đưa spec, quyết định nội bộ hay skill của công ty vào đây. Spec và quyết định của epic LIB nằm ở repo `Hala-Games/Hala-Library` (`.wavefront/epics/LIB/P2/spec-hala-plugin.md`, `.wavefront/epics/LIB/P2/spec-distribution.md`, `.wavefront/epics/LIB/decisions.md`); đọc trước khi làm bất cứ task nào.
 
 ## Ràng buộc không được vi phạm (BB)
 

@@ -5,7 +5,7 @@ Hala CLI and base plugin for Claude Code and Codex (epic HAL-1870).
 | Where | What |
 | --- | --- |
 | `packages/cli` | The `hala` CLI: login, plugin sync, publishing skills |
-| `plugins/hala` | The base plugin: the Halagames MCP server and 4 skills |
+| `plugins/hala` | The base plugin: the Halagames MCP server and 5 skills |
 
 ## Use
 
