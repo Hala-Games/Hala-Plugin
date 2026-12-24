@@ -82,7 +82,7 @@ describe("the skills of the base plugin", () => {
   const skills = readdirSync(join(plugin, "skills"));
 
   it("are the four of PRD F12", () => {
-    expect(skills.toSorted()).toEqual(["hala-knowledge", "hala-my-contributions", "hala-publish", "hala-skill-writer"]);
+    expect(skills.toSorted()).toEqual(["hala-knowledge", "hala-my-contributions", "hala-publish", "hala-run", "hala-skill-writer"]);
   });
 
   it.each(skills)("%s follows BR-06 and calls nothing outside halagames.com", async (name) => {
