@@ -3,7 +3,8 @@ import { parseArgs } from "node:util";
 
 import { accessToken, accessTokenInTime, authorized, login, logout, serverError } from "./auth.ts";
 import { claudePlugins, setupClaude } from "./claude.ts";
-import { API_URL, CliError, type Context } from "./context.ts";
+import { API_URL, CliError, type Context, HUB_URL } from "./context.ts";
+import { isObject } from "./files.ts";
 import { publish } from "./publish.ts";
 import { scheduleSync } from "./schedule.ts";
 import { hasCodex, readState, sync } from "./sync.ts";
@@ -113,12 +114,33 @@ async function status(ctx: Context): Promise<void> {
   if (problem) throw problem;
 }
 
-/** No route tells a Library token whose it is, so there is no name here. */
 async function account(ctx: Context): Promise<void> {
   const url = `${API_URL}/spaces`;
   const response = await authorized(ctx, url);
   if (response.status !== 200) throw serverError(ctx, url, response.status);
   const { viewer } = (await response.json()) as { viewer: { clearance: 1 | 2 | 3; role: "member" | "admin" } };
-  ctx.out(ctx.t("statusLoggedIn", { role: ctx.t(viewer.role === "admin" ? "roleAdmin" : "roleMember") }));
+  const role = ctx.t(viewer.role === "admin" ? "roleAdmin" : "roleMember");
+  const name = await accountName(ctx).catch(() => null);
+  if (name) ctx.out(ctx.t("statusAccount", { name, role }));
+  else ctx.out(ctx.t("statusAccountUnknown", { role, url: `${HUB_URL}/me/apps`, device: ctx.hostname }));
   ctx.out(ctx.t("statusClearance", { clearance: ctx.t(`clearance${viewer.clearance}`) }));
+}
+
+/**
+ * No route says whose a Library token is, but a proposal names its author, and
+ * these two routes only answer with the caller's own. Null before the first proposal.
+ */
+async function accountName(ctx: Context): Promise<string | null> {
+  const read = async (path: string): Promise<unknown> => {
+    const response = await authorized(ctx, `${API_URL}/proposals/${path}`);
+    return response.status === 200 ? response.json() : null;
+  };
+  const mine = await read("mine");
+  const latest: unknown = isObject(mine) && Array.isArray(mine.items) ? mine.items[0] : null;
+  if (!isObject(latest) || typeof latest.id !== "string") return null;
+  const proposal = await read(encodeURIComponent(latest.id));
+  const author = isObject(proposal) && isObject(proposal.author) ? proposal.author : {};
+  // The name is null when the hub does not answer the Library; the id is always there.
+  const name = author.name || author.id;
+  return typeof name === "string" ? name.replace(/\p{C}/gu, "") : null;
 }

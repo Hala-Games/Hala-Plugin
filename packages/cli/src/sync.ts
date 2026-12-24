@@ -122,12 +122,21 @@ async function download(ctx: Context, plugin: CatalogPlugin, folder: string): Pr
   if (createHash("sha256").update(bytes).digest("hex") !== sha256) return ctx.t("syncSha", { name, version });
 
   const temporary = halaDir(ctx, "tmp", randomUUID());
+  const previous = `${temporary}.old`;
   try {
     await mkdir(temporary, { recursive: true });
     await unzip(bytes, temporary);
     await mkdir(halaDir(ctx, "plugins", name), { recursive: true });
-    await rm(folder, { recursive: true, force: true });
-    await rename(temporary, folder);
+    // The same version can come with other bytes: the old ones stay until the new ones are in place.
+    const replaces = Boolean(await stat(folder).catch(() => null));
+    if (replaces) await rename(folder, previous);
+    try {
+      await rename(temporary, folder);
+    } catch (error) {
+      if (replaces) await rename(previous, folder);
+      throw error;
+    }
+    await rm(previous, { recursive: true, force: true }).catch(() => {});
     return null;
   } catch {
     return ctx.t("syncArchive", { name, version });

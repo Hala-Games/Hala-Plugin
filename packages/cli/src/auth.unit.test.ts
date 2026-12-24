@@ -443,10 +443,37 @@ describe("where the tokens are", () => {
 });
 
 describe("hala status", () => {
+  const spaces = () => Response.json({ items: [], viewer: { clearance: 2, role: "member" } });
+
+  it.each([
+    ["the name", { id: "u-1", name: "Lan\u001b Anh" }, "Account: Lan Anh, member"],
+    ["the id when the Library has no name", { id: "u-1", name: null }, "Account: u-1, member"],
+  ])("shows %s of the account, from its own latest proposal", async (_, author, line) => {
+    const m = machine();
+    await logIn(m.ctx);
+    m.routes[`GET ${API}/spaces`] = spaces;
+    m.routes[`GET ${API}/proposals/mine`] = () => Response.json({ items: [{ id: "p-2" }, { id: "p-1" }] });
+    m.routes[`GET ${API}/proposals/p-2`] = () => Response.json({ id: "p-2", author });
+    expect(await m.hala("status")).toBe(0);
+    expect(m.out[0]).toBe(line);
+  });
+
+  it.each([
+    ["there is no proposal yet", () => Response.json({ items: [] })],
+    ["the Library fails", () => refusal("internal", 500)],
+  ])("says where to look the account up when %s", async (_, mine) => {
+    const m = machine();
+    await logIn(m.ctx);
+    m.routes[`GET ${API}/spaces`] = spaces;
+    m.routes[`GET ${API}/proposals/mine`] = mine;
+    expect(await m.hala("status")).toBe(0);
+    expect(m.out[0]).toMatch(/^Account: logged in, member\. .* on test-mac at https:\/\/hub\.halagames\.com\/me\/apps$/);
+  });
+
   it("shows the role, the clearance, the plugins and the last sync", async () => {
     const m = machine();
     await logIn(m.ctx);
-    m.routes[`GET ${API}/spaces`] = () => Response.json({ items: [], viewer: { clearance: 2, role: "member" } });
+    m.routes[`GET ${API}/spaces`] = spaces;
     m.commands.claude = () => ({
       stdout: JSON.stringify([
         { id: "hala@hala", version: "0.2.0" },
@@ -455,7 +482,7 @@ describe("hala status", () => {
     });
     expect(await m.hala("status")).toBe(0);
     expect(m.out).toEqual([
-      "Account: logged in, member",
+      expect.stringContaining("Account: logged in, member"),
       "Clearance: 2 Internal",
       "Codex plugins: none",
       "Claude Code plugins: hala 0.2.0",

@@ -1,12 +1,16 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { buffer } from "node:stream/consumers";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ZipFile } from "yazl";
 
 import { LIBRARY, logIn, type Machine, machine, windowsCredentials } from "./context.fixture.ts";
 import { zip } from "./zip.ts";
+
+// The real ones, until a test says otherwise.
+vi.mock("node:fs/promises", { spy: true });
 
 type Plugin = { name: string; version: string; bytes: Buffer; sha256?: string };
 
@@ -133,6 +137,29 @@ describe("hala sync for Codex", () => {
     failing.clear();
     expect(await m.hala("sync")).toBe(0);
     expect(installed.has("hala-dev")).toBe(false);
+  });
+
+  it("keeps the old files when new ones of the same version cannot be put in place", async () => {
+    const { m } = await codexMachine();
+    serve(m, [await plugin("hala", "0.2.0", "old")]);
+    await m.hala("sync");
+    serve(m, [await plugin("hala", "0.2.0", "new")]);
+    const script = folder(m, "hala/0.2.0/skills/demo/run.sh");
+    const { rename: actual } = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
+    let failed = false;
+    vi.mocked(rename).mockImplementation(async (from, to) => {
+      if (!failed && to === folder(m, "hala/0.2.0")) {
+        failed = true;
+        throw new Error("EIO");
+      }
+      return actual(from, to);
+    });
+    expect(await m.hala("sync")).toBe(1);
+    expect(failed).toBe(true);
+    expect(readFileSync(script, "utf8")).toBe("old");
+    vi.mocked(rename).mockImplementation(actual);
+    expect(await m.hala("sync")).toBe(0);
+    expect(readFileSync(script, "utf8")).toBe("new");
   });
 
   it("keeps the old version when the sha256 is wrong, and updates the others (E-12.2)", async () => {
