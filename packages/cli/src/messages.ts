@@ -34,8 +34,6 @@ const en = {
   logoutNotRevoked: "The hub could not be told, so it still lists this login. Remove “CLI hala” under Account › Connected apps.",
   notLoggedIn: "You are not logged in.",
   statusAccount: "Account: {name}, {role}",
-  statusAccountUnknown:
-    "Account: logged in, {role}. The Library did not give the name (it has none before your first proposal). The right account lists “CLI hala” on {device} at {url}",
   statusClearance: "Clearance: {clearance}",
   statusPlugins: "{client} plugins: {plugins}",
   statusLastSync: "Last sync: {time}",
@@ -123,8 +121,6 @@ const vi: Record<keyof typeof en, string> = {
   logoutNotRevoked: "Không báo được cho hub nên phiên này vẫn còn ở đó. Hãy gỡ “CLI hala” ở Tài khoản › Ứng dụng đã kết nối.",
   notLoggedIn: "Bạn chưa đăng nhập.",
   statusAccount: "Tài khoản: {name}, {role}",
-  statusAccountUnknown:
-    "Tài khoản: đã đăng nhập, {role}. Thư viện chưa cho biết tên (chỉ có sau đề xuất đầu tiên). Tài khoản đúng là tài khoản có “CLI hala” trên {device} ở {url}",
   statusClearance: "Cấp mật: {clearance}",
   statusPlugins: "Plugin {client}: {plugins}",
   statusLastSync: "Đồng bộ lần cuối: {time}",
