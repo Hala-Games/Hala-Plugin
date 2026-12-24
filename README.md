@@ -26,6 +26,16 @@ hala setup codex
 
 Tokens are in the macOS Keychain, libsecret or the Windows Credential Manager, or else in `~/.hala/credentials` (mode 600).
 
+## Without the CLI: Claude Desktop and Claude Code
+
+The base plugin also installs from this repository, which is a plugin marketplace (`.claude-plugin/marketplace.json`). It carries only the base plugin; the skills of the Library's spaces come through `hala` alone, by clearance.
+
+```sh
+/plugin install hala@halagames   # after: /plugin marketplace add hala-games/hala-plugin
+```
+
+The marketplace is named `halagames`, apart from the `hala` marketplace that `hala setup claude` writes, so both can be there. The plugin has no `version` in this tree: a marketplace on this repository follows its commits, and a release build stamps the tag's version into its own copy. For Claude Desktop on a Team or Enterprise plan, an organization owner syncs this repository (it may stay internal) under Organization settings › Marketplaces. Connect the Halagames MCP server too (`https://mcp.halagames.com/mcp`) and tick Library and Allow writing on the consent page: the skills call its `library_*` tools.
+
 ## Release
 
 1. Set the repository secret `LIBRARY_RELEASE_TOKEN` once: a hub service token with the scope `library:release`.
