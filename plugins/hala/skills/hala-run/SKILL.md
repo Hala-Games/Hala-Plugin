@@ -23,11 +23,11 @@ Skill của công ty nằm trong Thư viện, không cài sẵn trên máy. Mỗ
 
 ## Skill có file kèm
 
-`skill_md` nhắc tới file khác (script, mẫu, tài liệu) thì cần cả gói:
+`skill_md` nhắc tới file khác (tài liệu tham khảo, mẫu, script) thì đọc file đó khi cần:
 
-- Có công cụ chạy mã và tải file: tải zip từ link trong kết quả `library_get_skill` (link dùng được 5 phút), giải nén vào một thư mục mới rồi làm theo.
-- Không có: nói với người dùng skill này cần file kèm, và đưa link tải zip để họ tự tải.
-- Hỏi người dùng trước khi chạy bất kỳ script nào trong gói.
+- Gọi `library_get_skill_file` với `slug` và `path` đúng như trong danh sách `files` của `library_get_skill`. Chỉ đọc file mà bước đang làm cần.
+- Lỗi `file_not_text` hoặc `file_too_large`: có công cụ chạy mã và tải file thì tải zip từ `download_url` (dùng được 5 phút) vào một thư mục mới; không có thì đưa link cho người dùng tự tải.
+- Script: hỏi người dùng trước khi chạy. Có công cụ chạy mã thì ghi script ra một thư mục mới rồi chạy; không có thì đưa nội dung và cách chạy cho người dùng.
 
 ## Lưu ý
 
