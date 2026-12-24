@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs the `hala` CLI for the skills. The CLI is what brings this plugin to a
+# machine, so it is there; the script beside this one is for a plugin copied by hand.
+if command -v hala >/dev/null 2>&1; then exec hala "$@"; fi
+if [ -x "$HOME/.local/bin/hala" ]; then exec "$HOME/.local/bin/hala" "$@"; fi
+
+script="$(dirname "$0")/hala.mjs"
+if [ -f "$script" ] && node -e 'process.exit(parseInt(process.versions.node) >= 22 ? 0 : 1)' 2>/dev/null; then
+  exec node "$script" "$@"
+fi
+echo "hala is not installed. Run: curl -fsSL https://library.halagames.com/install.sh | sh" >&2
+exit 127

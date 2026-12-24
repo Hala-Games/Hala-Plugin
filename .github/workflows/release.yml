@@ -1,0 +1,53 @@
+name: release
+
+# A tag `v1.2.3` releases version 1.2.3 of the base plugin to everybody (UC-14).
+# Needs the secret LIBRARY_RELEASE_TOKEN: a service token of the hub with the
+# scope `library:release`. The owner publishes the packages in `npm/` to npm.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - run: bun install --frozen-lockfile
+
+      - name: unit
+        run: bun run --filter '*' test:unit
+
+      - name: build
+        run: bun packages/cli/scripts/build.ts "${TAG#v}"
+
+      - name: validate
+        run: npx --yes @anthropic-ai/claude-code@2.1.285 plugin validate dist/plugin
+
+      - name: release the base plugin
+        run: bun packages/cli/scripts/release-base.ts "${TAG#v}"
+        env:
+          LIBRARY_RELEASE_TOKEN: ${{ secrets.LIBRARY_RELEASE_TOKEN }}
+
+      - name: keep the files
+        run: gh release create "$TAG" --verify-tag --title "$TAG" dist/hala-* dist/hala.zip dist/install.sh dist/npm/*.tgz
+        env:
+          GH_TOKEN: ${{ github.token }}
