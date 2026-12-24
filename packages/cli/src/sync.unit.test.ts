@@ -5,7 +5,7 @@ import { buffer } from "node:stream/consumers";
 import { describe, expect, it } from "vitest";
 import { ZipFile } from "yazl";
 
-import { LIBRARY, logIn, type Machine, machine } from "./context.fixture.ts";
+import { LIBRARY, logIn, type Machine, machine, windowsCredentials } from "./context.fixture.ts";
 import { zip } from "./zip.ts";
 
 type Plugin = { name: string; version: string; bytes: Buffer; sha256?: string };
@@ -237,6 +237,7 @@ describe("hala setup codex", () => {
   it("uses the Task Scheduler on Windows", async () => {
     const { m } = await codexMachine();
     m.ctx.platform = "win32";
+    await windowsCredentials(m);
     m.commands.schtasks = () => ({});
     serve(m, []);
     expect(await m.hala("setup", "codex")).toBe(0);

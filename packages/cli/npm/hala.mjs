@@ -12,7 +12,8 @@ try {
     `@halagames/library-cli-${name}/bin/hala${platform === "win32" ? ".exe" : ""}`,
   );
 } catch {
-  // Another platform, or npm was told to leave out optional packages.
+  // Another platform, or npm was told to leave out optional packages. On Windows the
+  // script then says how to install the program, and does nothing else.
 }
 const result = program && spawnSync(program, argv.slice(2), { stdio: "inherit" });
 if (result && !result.error) process.exitCode = result.status ?? 1;

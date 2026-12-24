@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync }
 import { join } from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { API, logIn, machine, OAUTH, tokenAnswer } from "./context.fixture.ts";
+import { API, logIn, machine, OAUTH, tokenAnswer, windowsCredentials } from "./context.fixture.ts";
 import { TIMED_OUT } from "./context.ts";
 import { loadTokens, saveTokens } from "./token-store.ts";
 
@@ -366,22 +366,22 @@ describe("where the tokens are", () => {
   describe("on Windows", () => {
     it("the Credential Manager, which logout empties", async () => {
       const m = machine({ platform: "win32" });
-      const saved = new Map<string, string>();
-      vi.stubGlobal("Bun", {
-        secrets: {
-          get: async ({ service }: { service: string }) => saved.get(service) ?? null,
-          set: async ({ service, value }: { service: string; value: string }) => void saved.set(service, value),
-          delete: async ({ service }: { service: string }) => saved.delete(service),
-        },
-      });
-      onTestFinished(() => void vi.unstubAllGlobals());
-      await logIn(m.ctx);
+      const saved = await windowsCredentials(m);
       expect(saved.size).toBe(1);
       expect(existsSync(credentials(m.home))).toBe(false);
       expect(await loadTokens(m.ctx)).toMatchObject({ accessToken: "access-1" });
       m.routes[REVOKE] = () => new Response();
       expect(await m.hala("logout")).toBe(0);
       expect(saved.size).toBe(0);
+    });
+
+    it.each(["login", "auth header", "status"])("nowhere when the script runs in Node: `%s` stops", async (command) => {
+      const m = machine({ platform: "win32" });
+      expect(await m.hala(...command.split(" "))).toBe(1);
+      expect(m.err.join()).toContain("npm i -g @halagames/library-cli --include=optional");
+      expect(m.out).toEqual([]);
+      expect(m.requests).toEqual([]);
+      expect(existsSync(credentials(m.home))).toBe(false);
     });
 
     it("the file when the Credential Manager fails", async () => {

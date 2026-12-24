@@ -15,6 +15,7 @@ const en = {
                          propose a skill, or a change to one
   --version`,
   loginRequired: "You need to log in again. Run: hala login",
+  windowsProgram: "This copy of hala cannot use the Windows Credential Manager, so it does nothing. Install the program for Windows:\nnpm i -g @halagames/library-cli --include=optional",
   headerLate: "The token was not ready in time. Try again in a moment.",
   refreshFailed: "Could not renew the login. Check the connection and try again.",
   keychainUnreadable: "The keychain of this machine did not answer. Unlock it and try again, or run: hala login",
@@ -101,6 +102,7 @@ const vi: Record<keyof typeof en, string> = {
                          đề xuất skill mới, hoặc đề xuất sửa skill
   --version`,
   loginRequired: "Cần đăng nhập lại. Chạy: hala login",
+  windowsProgram: "Bản hala này không dùng được Windows Credential Manager nên không chạy. Hãy cài bản cho Windows:\nnpm i -g @halagames/library-cli --include=optional",
   headerLate: "Chưa lấy được token kịp thời gian. Thử lại sau ít giây.",
   refreshFailed: "Không làm mới được phiên đăng nhập. Kiểm tra mạng rồi thử lại.",
   keychainUnreadable: "Keychain của máy không trả lời. Mở khoá rồi thử lại, hoặc chạy: hala login",

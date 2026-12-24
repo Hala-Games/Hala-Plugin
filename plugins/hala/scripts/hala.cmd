@@ -7,11 +7,8 @@ for %%N in (hala.exe hala.cmd) do (
     goto :done
   )
 )
-where "$PATH:node.exe" >nul 2>nul || goto :missing
-if not exist "%~dp0hala.mjs" goto :missing
-node "%~dp0hala.mjs" %*
-:done
-exit /b %errorlevel%
-:missing
+rem Not `hala.mjs`: Node cannot reach the Credential Manager.
 echo hala is not installed. See https://hub.halagames.com/library/connect 1>&2
 exit /b 127
+:done
+exit /b %errorlevel%

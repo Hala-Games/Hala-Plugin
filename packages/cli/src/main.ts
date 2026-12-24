@@ -7,6 +7,7 @@ import { API_URL, CliError, type Context } from "./context.ts";
 import { publish } from "./publish.ts";
 import { scheduleSync } from "./schedule.ts";
 import { hasCodex, readState, sync } from "./sync.ts";
+import { canKeepTokens } from "./token-store.ts";
 
 /** Runs one command and returns the exit code: 2 means "log in again". */
 export async function main(args: string[], ctx: Context, version: string): Promise<number> {
@@ -16,6 +17,7 @@ export async function main(args: string[], ctx: Context, version: string): Promi
       ctx.err(ctx.t("usage"));
       return 1;
     }
+    if (!canKeepTokens(ctx)) throw new CliError(ctx.t("windowsProgram"));
     await run();
     return 0;
   } catch (error) {

@@ -25,6 +25,14 @@ type BunSecrets = {
   delete(key: { service: string; name: string }): Promise<boolean>;
 };
 
+const bunSecrets = () => (globalThis as { Bun?: { secrets?: BunSecrets } }).Bun?.secrets;
+
+/**
+ * False for the script on Windows: Node cannot reach the Credential Manager, and a
+ * file is only for a machine without a keychain, which Windows never is.
+ */
+export const canKeepTokens = ({ platform }: Context) => platform !== "win32" || bunSecrets() !== undefined;
+
 function keychain(ctx: Context): Keychain | null {
   const { platform, run } = ctx;
   const unreadable = () => new CliError(ctx.t("keychainUnreadable"));
@@ -61,7 +69,7 @@ function keychain(ctx: Context): Keychain | null {
       delete: () => run("secret-tool", ["clear", ...item], TIMEOUT),
     };
   }
-  const secrets = (globalThis as { Bun?: { secrets?: BunSecrets } }).Bun?.secrets;
+  const secrets = bunSecrets();
   if (platform !== "win32" || !secrets) return null;
   const key = { service: SERVICE, name: ACCOUNT };
   return {

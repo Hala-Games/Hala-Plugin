@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { onTestFinished } from "vitest";
+import { onTestFinished, vi } from "vitest";
 
 import { type Context, NOT_FOUND, type RunResult } from "./context.ts";
 import { main } from "./main.ts";
@@ -70,3 +70,18 @@ export const logIn = (ctx: Context, expiresInMs = 900_000) =>
 
 export const tokenAnswer = (n: number) =>
   Response.json({ access_token: `access-${n}`, token_type: "Bearer", expires_in: 900, refresh_token: `refresh-${n}` });
+
+/** The Credential Manager, as the program for Windows sees it, with a login in it. */
+export async function windowsCredentials({ ctx }: Machine): Promise<Map<string, string>> {
+  const saved = new Map<string, string>();
+  vi.stubGlobal("Bun", {
+    secrets: {
+      get: async ({ service }: { service: string }) => saved.get(service) ?? null,
+      set: async ({ service, value }: { service: string; value: string }) => void saved.set(service, value),
+      delete: async ({ service }: { service: string }) => saved.delete(service),
+    },
+  });
+  onTestFinished(() => void vi.unstubAllGlobals());
+  await logIn(ctx);
+  return saved;
+}
