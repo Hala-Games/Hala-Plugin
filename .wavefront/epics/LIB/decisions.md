@@ -16,9 +16,12 @@
 | D-LIB-10 | CI của `hala-plugin` dùng token dịch vụ scope `library:release` | FSD UC-14 |
 | D-LIB-11 | Khoá tài khoản thu hồi mọi token audience `library` ngay | SRS Q3, owner 22/12 |
 | D-LIB-12 | Claude Code: danh mục URL theo người + nguồn `archive` có `sha256` + `headersHelper` gọi `hala auth header`. Codex: `hala sync` ghi danh mục cục bộ. Desktop thường: nếu không nhận danh mục theo người thì dùng MCP là đủ | Owner 21–22/12 |
-| D-LIB-13 | Repo mới `halagames-library` (khuôn halagames-config) và `hala-plugin` (tên owner đặt) | Owner 22/12 |
+| D-LIB-13 | Repo mới `Hala-Games/Hala-Library` (khuôn halagames-config) và `Hala-Games/Hala-Plugin`; tên app k8s và chart helm giữ `halagames-library` | Owner 22/12 (tên repo owner đặt khi tạo) |
 | D-LIB-14 | Có ≥ 2 admin hoạt động thì không ai duyệt đề xuất của mình; có 1 admin thì được, gắn `self_approved` + nhãn "Tự duyệt" | PRD D-quyết định |
 | D-LIB-15 | Skill "có mã" (BR-07) chỉ phát hành khi admin tick "Đã đọc toàn bộ mã" | PRD |
 | D-LIB-16 | Gỡ khẩn là hành động riêng, lý do ≥ 10 ký tự, mail người góp và mọi admin | PRD |
 | D-LIB-17 | Kiến thức pha 1 viết trong Library; trường `source`, `source_ref` chừa cho đồng bộ Notion, Drive, repo sau này | Owner 21/12 |
 | D-LIB-18 | Ghi `UsageEvent` từ P1 (tool call, tìm, xem, tải, lấy danh mục), không lưu nội dung, câu tìm, đối số, IP; màn Thống kê M-13 làm ở P3 | Owner 22/12 10:43 |
+| D-LIB-19 | Kết quả HAL-1874 (`P0/spike-result.md`): Claude Code nhận danh mục URL theo người; Claude Desktop thường chỉ nhận kho Git, không header → Desktop dùng MCP, không phát plugin cho Desktop | HAL-1874 22/12 |
+| D-LIB-20 | `hala setup claude` ghi `extraKnownMarketplaces` (nguồn `url` + `headersHelper`) vào user settings, không dùng `claude plugin marketplace add`. Danh mục và zip cùng origin `https://library.halagames.com` | HAL-1874 22/12 |
+| D-LIB-21 | Thu hồi: user mất quyền vẫn nhận `200` với danh mục đã rút gọn (rỗng nếu không còn biến thể nào); `401` chỉ khi token sai hoặc hết hạn, và khi đó client giữ bản cũ. Codex: `hala sync` gọi `codex plugin add` / `codex plugin remove`, không dựa vào sửa danh mục hay `marketplace upgrade` | HAL-1874 22/12 |

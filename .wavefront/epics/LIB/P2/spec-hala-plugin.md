@@ -1,4 +1,4 @@
-# Spec — LIB / P2: repo `hala-plugin`
+# Spec — LIB / P2: repo `Hala-Games/Hala-Plugin`
 
 **Task** HAL-1880. Nguồn: SRS mục 10 (PLG-01..09), FSD UC-05, UC-11..14, PRD F11, F12. Đọc `../P0/spike-result.md` trước.
 
@@ -10,9 +10,9 @@
 | `hala logout` | Thu hồi refresh token, xoá token cục bộ |
 | `hala auth header` | In `{"Authorization":"Bearer …"}` ≤ 2 giây; tự làm mới; phải đăng nhập lại → thoát mã 2, in lỗi ra stderr |
 | `hala status` | Tài khoản, cấp, plugin đã cài, lần đồng bộ cuối |
-| `hala setup claude` | Ghi user settings Claude Code: danh mục `https://library.halagames.com/claude/marketplace.json` + `headersHelper: "hala auth header"`, bật auto-update. Sửa file JSON có sẵn, không ghi đè khoá khác |
+| `hala setup claude` | Ghi `extraKnownMarketplaces.hala` vào user settings Claude Code: `{source: "url", url: "https://library.halagames.com/claude/marketplace.json", headersHelper: "hala auth header"}`, bật auto-update (D-LIB-20; `claude plugin marketplace add` không nhận header). Sửa file JSON có sẵn, không ghi đè khoá khác. In hướng dẫn mở một phiên Claude Code để kho được đăng ký. Kiểm thêm: `autoUpdate` có tự gỡ plugin bị rút mà không cần `claude plugin marketplace update` không (HAL-1874 chưa kết luận); không thì `hala sync` gọi lệnh update |
 | `hala setup codex` | Chạy `hala sync` lần đầu, đặt lịch mỗi giờ (launchd / systemd user / Task Scheduler) |
-| `hala sync` | FSD UC-12 luồng Codex |
+| `hala sync` | FSD UC-12 luồng Codex, sửa theo D-LIB-21: so catalog với `codex plugin list`, chạy `codex plugin add <name>@hala` cho plugin mới hoặc đổi version, `codex plugin remove <name>@hala` cho plugin không còn trong catalog. Không dùng `codex plugin marketplace upgrade` (chỉ cho kho Git) |
 | `hala publish <thư mục>` | Đóng zip, kiểm trước (frontmatter, kích thước, mẫu secret), gửi `POST /library/proposals` |
 
 Build: `bun build --compile` cho darwin-arm64, darwin-x64, linux-x64, windows-x64; npm `@halagames/library-cli`; `install.sh` phục vụ ở `library.halagames.com/install.sh`.

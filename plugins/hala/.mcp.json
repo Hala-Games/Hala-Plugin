@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "halagames": {
+      "type": "http",
+      "url": "https://mcp.halagames.com/mcp"
+    }
+  }
+}
