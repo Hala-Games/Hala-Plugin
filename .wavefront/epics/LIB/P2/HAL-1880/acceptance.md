@@ -5,7 +5,7 @@ Spec: `../spec-hala-plugin.md`. Test nằm ở `packages/cli`, chạy bằng `ve
 | AC | Bằng chứng | Còn phải làm |
 | --- | --- | --- |
 | AC-11.1 | `sync.unit.test.ts`, nhóm `hala setup claude (AC-11.1)`. Dạng khai kho trong settings đã đạt ở `../../P0/spike-result.md` S1 | Kịch bản A |
-| AC-11.2 | `auth.unit.test.ts`, nhóm `hala auth header (AC-11.2)` | Không |
+| AC-11.2 | `auth.unit.test.ts`, nhóm `hala auth header (AC-11.2)`; `cli.unit.test.ts` đo tiến trình thật với keychain treo | Không |
 | AC-12.1 | `sync.unit.test.ts`, test `AC-12.1: …`. Chạy thêm với codex-cli 0.180.0 thật, `HOME` riêng, danh mục giả ngày 24/12/2026: hạ cấp thì skill cũ biến khỏi `codex debug prompt-input` | Không |
 | AC-14.1 | `scripts/release.unit.test.ts`, nhóm `the release of the base plugin (AC-14.1)`. `scripts/build.ts` đã chạy trên máy, ra đủ 4 nền tảng | Kịch bản B |
 | AC-05.1 | Phía server do HAL-1877 làm. Ở đây chỉ có skill `hala-publish` và `.mcp.json` | Kịch bản C |
@@ -34,10 +34,10 @@ Spec: `../spec-hala-plugin.md`. Test nằm ở `packages/cli`, chạy bằng `ve
 
 ## Chỗ khác spec, hoặc spec chưa nói
 
-- **CLI trong `scripts/` của plugin nền là một file JavaScript chạy bằng Node**, không phải 4 file nhị phân. Mỗi file nén còn 39–56 MB, tổng khoảng 190 MB, trong khi API phát bản nhận tối đa 50 MB.
+- **CLI trong `scripts/` của plugin nền: CẦN OWNER CHỐT.** Spec ghi CLI theo nền tảng. Bốn file nhị phân nén còn 39–56 MB mỗi file, tổng khoảng 190 MB, trong khi API phát bản và StorageService nhận tối đa 50 MB, nên không gói cả bốn được. Thay vào đó `scripts/hala` (macOS, Linux) và `scripts/hala.cmd` (Windows) gọi CLI đã cài trên máy, không cần Node. Đường phát plugin duy nhất là qua CLI đó: Claude Code lấy danh mục bằng `hala auth header`, Codex bằng `hala sync`; vì vậy máy nhận plugin đã có CLI. `scripts/hala.mjs` (Node ≥ 22) chỉ để dự phòng khi chép plugin bằng tay; không có cả hai thì in lệnh cài. Muốn đúng nguyên văn spec thì phải nâng giới hạn 50 MB ở auth và Hala-Library.
 - **`install.sh` tải file nhị phân từ npm.** Repo là nội bộ nên GitHub Release không tải ẩn danh được. Mỗi nền tảng có một gói `@halagames/library-cli-<nền tảng>`; owner phát 5 gói `npm/*.tgz` của bản phát hành. Route `/install.sh` của Library chưa có, cần một task ở repo Hala-Library.
 - **`hala status` không có tên tài khoản**, chỉ có vai trò và cấp: chưa API nào cho token Library biết token là của ai.
 - **`autoUpdate` tự gỡ plugin: chưa thử bằng phiên tương tác.** Đọc mã Claude Code 2.1.285 thì mỗi lần mở phiên tương tác đều gỡ plugin không còn trong danh mục đã lưu, và `autoUpdate` làm mới danh mục lúc khởi động. Để chắc, `hala sync` vẫn gọi `claude plugin marketplace update hala`, nhưng `hala setup claude` không đặt lịch. Bước A.4 trả lời câu này.
-- **Bản npm trên Windows lưu token ở file** trong thư mục người dùng: Node không gọi được Credential Manager. File `.exe` thì dùng Credential Manager.
-- **Làm mới token có thể lâu hơn 2 giây khi mạng chậm.** Refresh token chỉ dùng được một lần, bỏ giữa chừng là mất phiên đăng nhập. Token còn hạn thì trả ngay, không gọi mạng.
+- **Gói npm `@halagames/library-cli` kéo theo gói của nền tảng** (`optionalDependencies`) và chạy file nhị phân trong đó, nên trên Windows cũng dùng Credential Manager. Chỉ khi npm bị cấu hình bỏ gói tuỳ chọn thì mới chạy bản JavaScript, và khi đó Windows lưu token ở file. Phát 4 gói nền tảng trước, gói chính sau. Đường Windows mới có unit test với `Bun.secrets` giả, chưa chạy trên máy Windows.
+- **`hala auth header` luôn dừng trước 2 giây**, kể cả khi keychain, khoá hay hub chậm: thoát mã 1, client giữ bản cũ. Việc làm mới chạy ở tiến trình riêng và vẫn làm nốt, vì refresh token chỉ dùng được một lần; lần gọi sau có token mới.
 - Kho Codex trong `~/.agents/plugins/marketplace.json` đã có tên riêng thì CLI giữ tên đó và gọi `codex plugin add <tên>@<tên kho>`.

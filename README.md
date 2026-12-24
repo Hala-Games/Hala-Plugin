@@ -30,6 +30,6 @@ Tokens are in the macOS Keychain, libsecret or the Windows Credential Manager, o
 
 1. Set the repository secret `LIBRARY_RELEASE_TOKEN` once: a hub service token with the scope `library:release`.
 2. Push a tag `v<version>`. `.github/workflows/release.yml` builds the CLI for 4 platforms, gives the base plugin to everybody and keeps the files in a GitHub release. The versions in the repo do not matter: the tag sets them.
-3. The owner publishes the 5 `*.tgz` of that release to npm. `install.sh` downloads from there.
+3. The owner publishes the 5 `*.tgz` of that release to npm: the 4 of the platforms, then `library-cli`, which depends on them. `install.sh` downloads from there.
 
 To try the build: `bun packages/cli/scripts/build.ts 0.0.2`, then look in `dist/`.

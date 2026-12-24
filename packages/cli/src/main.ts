@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { accessToken, authorized, login, logout, serverError } from "./auth.ts";
+import { accessToken, accessTokenInTime, authorized, login, logout, serverError } from "./auth.ts";
 import { claudePlugins, setupClaude } from "./claude.ts";
 import { API_URL, CliError, type Context } from "./context.ts";
 import { publish } from "./publish.ts";
@@ -45,7 +45,10 @@ function parse(args: string[], ctx: Context, version: string): (() => Promise<vo
     case "logout":
       return () => logout(ctx);
     case "auth header":
-      return async () => ctx.out(JSON.stringify({ Authorization: `Bearer ${await accessToken(ctx)}` }));
+      return async () => ctx.out(JSON.stringify({ Authorization: `Bearer ${await accessTokenInTime(ctx)}` }));
+    // Not in the usage: `auth header` starts it.
+    case "auth refresh":
+      return async () => void (await accessToken(ctx));
     case "status":
       return () => status(ctx);
     case "sync":

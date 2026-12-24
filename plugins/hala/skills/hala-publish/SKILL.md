@@ -44,7 +44,7 @@ hala publish <thư mục> --space <kho> --clearance <1|2|3> --note "<ghi chú>"
 hala publish <thư mục> --item <slug> --note "<ghi chú>"
 ```
 
-Máy chưa có lệnh `hala` thì chạy `node <gốc plugin>/scripts/hala.mjs` thay cho `hala`; gốc plugin là hai cấp trên thư mục của skill này. CLI báo cần đăng nhập thì nhờ người dùng chạy `hala login`.
+Shell không tìm thấy lệnh `hala` thì thay nó bằng `sh <gốc plugin>/scripts/hala` (Windows: `<gốc plugin>\scripts\hala.cmd`); gốc plugin là hai cấp trên thư mục của skill này. CLI báo cần đăng nhập thì nhờ người dùng chạy `hala login`.
 
 ## 5. Báo kết quả
 

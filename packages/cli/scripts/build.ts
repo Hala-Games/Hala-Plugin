@@ -1,13 +1,13 @@
 // Builds everything a release needs into `dist/`: bun scripts/build.ts <version>
 //
 //   hala-<platform>[.exe]   the CLI, one file for each platform
-//   npm/*.tgz               `@halagames/library-cli` (needs Node), and one package for
-//                           each platform, which install.sh downloads
+//   npm/*.tgz               one package for each platform, which install.sh downloads, and
+//                           `@halagames/library-cli`, which npm installs together with it
 //   install.sh              for https://library.halagames.com/install.sh
 //   plugin/, hala.zip       the base plugin
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -48,7 +48,11 @@ function listFiles(folder: string): ZipEntry[] {
   return readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name))
-    .map((path) => ({ path: relative(folder, path).replaceAll("\\", "/"), bytes: readFileSync(path), executable: false }));
+    .map((path) => ({
+      path: relative(folder, path).replaceAll("\\", "/"),
+      bytes: readFileSync(path),
+      executable: (statSync(path).mode & 0o111) !== 0,
+    }));
 }
 
 rmSync(dist, { recursive: true, force: true });
@@ -58,7 +62,15 @@ const script = join(dist, "hala.mjs");
 await build("--target=node", "--format=esm", `--outfile=${script}`);
 writeFileSync(script, readFileSync(script, "utf8").replace(/^#!.*\n/, "#!/usr/bin/env node\n"));
 chmodSync(script, 0o755);
-await pack("library-cli", { bin: { hala: "bin/hala.mjs" }, engines: { node: ">=22" } }, [[script, "bin/hala.mjs"]]);
+const platformPackages = PLATFORMS.map(({ name }) => [`@halagames/library-cli-${name}`, version]);
+await pack(
+  "library-cli",
+  { bin: { hala: "bin/hala.mjs" }, engines: { node: ">=22" }, optionalDependencies: Object.fromEntries(platformPackages) },
+  [
+    [join(root, "packages/cli/npm/hala.mjs"), "bin/hala.mjs"],
+    [script, "bin/cli.mjs"],
+  ],
+);
 
 const checksums = await Promise.all(
   PLATFORMS.map(async ({ name, os, cpu }) => {
@@ -79,8 +91,8 @@ writeFileSync(join(dist, "install.sh"), install, { mode: 0o755 });
 
 const plugin = join(dist, "plugin");
 cpSync(join(root, "plugins/hala"), plugin, { recursive: true });
-mkdirSync(join(plugin, "scripts"));
-// Not the four binaries: together they are over the 50 MB that the Library takes.
+// For a machine without the CLI. Not the four binaries: they are 190 MB zipped, and
+// the Library takes 50.
 copyFileSync(script, join(plugin, "scripts/hala.mjs"));
 rmSync(script);
 for (const manifest of [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {

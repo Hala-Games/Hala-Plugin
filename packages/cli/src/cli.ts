@@ -7,4 +7,7 @@ import { main } from "./main.ts";
 declare const HALA_VERSION: string | undefined;
 const version = typeof HALA_VERSION === "string" ? HALA_VERSION : pkg.version;
 
-process.exitCode = await main(process.argv.slice(2), await systemContext(), version);
+const exitCode = await main(process.argv.slice(2), await systemContext(), version);
+// Without waiting for a keychain or a refresh that `auth header` gave up on, but
+// with everything written.
+process.stdout.write("", () => process.stderr.write("", () => process.exit(exitCode)));

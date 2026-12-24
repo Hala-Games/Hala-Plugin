@@ -69,6 +69,38 @@ export async function accessToken(ctx: Context): Promise<string> {
   });
 }
 
+/** What `auth header` may take (AC-11.2), with some of the 2 seconds left to start and to end. */
+const HEADER_DEADLINE_MS = 1700;
+
+/**
+ * As `accessToken`, but never late. The refresh runs in a process of its own: it
+ * goes on after the deadline, because a refresh token whose answer nobody keeps
+ * ends the login. The next call finds the new token.
+ */
+export async function accessTokenInTime(ctx: Context): Promise<string> {
+  let timer: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    const late = () => reject(new CliError(ctx.t("headerLate")));
+    timer = setTimeout(late, Math.max(0, HEADER_DEADLINE_MS - ctx.elapsed()));
+  });
+  try {
+    return await Promise.race([freshOrRefreshed(ctx), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function freshOrRefreshed(ctx: Context): Promise<string> {
+  const tokens = await loadTokens(ctx);
+  if (!tokens) throw loginRequired(ctx);
+  if (isFresh(tokens)) return tokens.accessToken;
+  const exitCode = await ctx.detach(["auth", "refresh"]);
+  if (exitCode === 2) throw loginRequired(ctx);
+  const renewed = exitCode === 0 ? await loadTokens(ctx) : null;
+  if (!renewed) throw new CliError(ctx.t("refreshFailed"));
+  return renewed.accessToken;
+}
+
 export const serverError = (ctx: Context, url: string, status: number) =>
   new CliError(ctx.t("serverError", { host: new URL(url).host, status }));
 
@@ -92,7 +124,7 @@ const hasBrowser = ({ env, platform }: Context) =>
 export async function login(ctx: Context, { device }: { device: boolean }): Promise<void> {
   const tokens = (device || !hasBrowser(ctx) ? null : await browserLogin(ctx)) ?? (await deviceLogin(ctx));
   const previous = await withTokens(ctx, async () => {
-    const old = await loadTokens(ctx);
+    const old = await loadTokens(ctx).catch(() => null);
     await saveTokens(ctx, tokens);
     return old;
   });
@@ -102,14 +134,17 @@ export async function login(ctx: Context, { device }: { device: boolean }): Prom
 }
 
 export async function logout(ctx: Context): Promise<void> {
-  const revoked = await withTokens(ctx, async () => {
-    const tokens = await loadTokens(ctx);
-    if (!tokens) return null;
-    await clearTokens(ctx);
-    return revoke(ctx, tokens).catch(() => false);
+  const problems = await withTokens(ctx, async () => {
+    // Undefined when the keychain does not say, and then nobody can be told either.
+    const tokens = await loadTokens(ctx).catch(() => undefined);
+    // Also without tokens: an earlier logout may have left some in the keychain.
+    const cleared = await clearTokens(ctx);
+    const revoked = tokens ? await revoke(ctx, tokens).catch(() => false) : tokens === null;
+    if (tokens === null && cleared) return null;
+    return [...(cleared ? [] : [ctx.t("logoutNotCleared")]), ...(revoked ? [] : [ctx.t("logoutNotRevoked")])];
   });
-  if (revoked === false) throw new CliError(ctx.t("logoutNotRevoked"));
-  ctx.out(ctx.t(revoked === null ? "notLoggedIn" : "logoutDone"));
+  if (problems?.length) throw new CliError(problems.join("\n"));
+  ctx.out(ctx.t(problems ? "logoutDone" : "notLoggedIn"));
 }
 
 /** PKCE with a loopback redirect (RFC 8252). Null when no browser opens. */

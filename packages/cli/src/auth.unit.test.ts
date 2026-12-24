@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
-import { existsSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { API, logIn, machine, OAUTH, tokenAnswer } from "./context.fixture.ts";
-import { loadTokens } from "./token-store.ts";
+import { TIMED_OUT } from "./context.ts";
+import { loadTokens, saveTokens } from "./token-store.ts";
 
 const TOKEN = `POST ${OAUTH}/token`;
 const REVOKE = `POST ${OAUTH}/revoke`;
@@ -59,6 +60,64 @@ describe("hala auth header (AC-11.2)", () => {
     utimesSync(lock, 0, 0);
     expect(await m.hala("auth", "header")).toBe(0);
     expect(existsSync(lock)).toBe(false);
+  });
+
+  describe("when something is slow", () => {
+    /** 100 ms before the deadline, so that the test does not wait for all of it. */
+    const almostLate = (platform?: NodeJS.Platform) => {
+      const m = machine({ platform });
+      m.ctx.elapsed = () => 1600;
+      return m;
+    };
+    const late = "The token was not ready in time. Try again in a moment.";
+
+    it("stops waiting for the refresh, which goes on and keeps the new pair", async () => {
+      const m = almostLate();
+      await logIn(m.ctx, -1);
+      let answer: (response: Response) => void = () => {};
+      m.routes[TOKEN] = () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        });
+      const startedAt = performance.now();
+      expect(await m.hala("auth", "header")).toBe(1);
+      expect(performance.now() - startedAt).toBeLessThan(400);
+      expect(m.out).toEqual([]);
+      expect(m.err).toEqual([late]);
+
+      answer(tokenAnswer(2));
+      await vi.waitFor(async () => expect(await loadTokens(m.ctx)).toMatchObject({ refreshToken: "refresh-2" }));
+      expect(await m.hala("auth", "header")).toBe(0);
+      expect(m.requests).toHaveLength(1);
+    });
+
+    it("stops waiting for another process that holds the lock", async () => {
+      const m = almostLate();
+      await logIn(m.ctx, -1);
+      const lock = join(m.home, ".hala", "credentials.lock");
+      writeFileSync(lock, "");
+      expect(await m.hala("auth", "header")).toBe(1);
+      expect(m.err).toEqual([late]);
+      expect(m.requests).toEqual([]);
+      // That process is done: it kept a new pair.
+      await logIn(m.ctx);
+      rmSync(lock);
+      await vi.waitFor(() => expect(m.err).toHaveLength(1));
+    });
+
+    it("stops waiting for the keychain", async () => {
+      const m = almostLate("darwin");
+      m.ctx.run = () => new Promise(() => {});
+      expect(await m.hala("auth", "header")).toBe(1);
+      expect(m.err).toEqual([late]);
+    });
+
+    it("does not ask for a new login when the keychain does not answer", async () => {
+      const m = machine({ platform: "darwin" });
+      m.commands.security = () => ({ code: TIMED_OUT });
+      expect(await m.hala("auth", "header")).toBe(1);
+      expect(m.err.join()).toContain("keychain");
+    });
   });
 
   it("exits with 2 and an empty stdout without a login", async () => {
@@ -237,8 +296,112 @@ describe("hala logout", () => {
   });
 });
 
+const credentials = (home: string) => join(home, ".hala", "credentials");
+
+describe("hala logout when the keychain keeps the tokens", () => {
+  /** A macOS keychain that has the tokens of `refresh-1`; `locked` refuses every change. */
+  async function withKeychain() {
+    const m = machine({ platform: "darwin" });
+    const keychain = { value: "", locked: false, readable: true };
+    m.commands.security = ([action], input = "") => {
+      if (action === "find-generic-password") {
+        if (!keychain.readable) return { code: 36 };
+        return keychain.value ? { stdout: `${keychain.value}\n` } : { code: 44 };
+      }
+      if (keychain.locked) return { code: action === "-i" ? 0 : 36 };
+      keychain.value = action === "-i" ? (input.split(" -w ")[1]?.trim() ?? "") : "";
+      return {};
+    };
+    await logIn(m.ctx);
+    m.routes[REVOKE] = () => new Response();
+    return { m, keychain };
+  }
+
+  it("does not use them again after a fallback to the file", async () => {
+    const { m, keychain } = await withKeychain();
+    keychain.locked = true;
+    await saveTokens(m.ctx, { accessToken: "access-2", refreshToken: "refresh-2", expiresAt: Date.now() + 900_000 });
+    expect(await loadTokens(m.ctx)).toMatchObject({ refreshToken: "refresh-2" });
+    // The hub cannot be told either.
+    delete m.routes[REVOKE];
+
+    expect(await m.hala("logout")).toBe(1);
+    expect(m.err.join()).toContain("could not be deleted from the keychain");
+    expect(m.err.join()).toContain("Connected apps");
+    expect(keychain.value).not.toBe("");
+    expect(await loadTokens(m.ctx)).toBeNull();
+    expect(await m.hala("auth", "header")).toBe(2);
+    expect(readFileSync(credentials(m.home), "utf8")).toBe("logged-out");
+  });
+
+  it("deletes them with the next logout, or replaces them with the next login", async () => {
+    const { m, keychain } = await withKeychain();
+    keychain.locked = true;
+    expect(await m.hala("logout")).toBe(1);
+    keychain.locked = false;
+    expect(await m.hala("logout")).toBe(0);
+    expect(keychain.value).toBe("");
+    expect(existsSync(credentials(m.home))).toBe(false);
+
+    keychain.locked = true;
+    await logIn(m.ctx);
+    keychain.locked = false;
+    await logIn(m.ctx);
+    expect(existsSync(credentials(m.home))).toBe(false);
+    expect(await loadTokens(m.ctx)).toMatchObject({ refreshToken: "refresh-1" });
+  });
+
+  it("says so when it cannot even read them", async () => {
+    const { m, keychain } = await withKeychain();
+    Object.assign(keychain, { locked: true, readable: false });
+    expect(await m.hala("logout")).toBe(1);
+    expect(m.err.join()).toContain("could not be deleted from the keychain");
+    expect(m.err.join()).toContain("Connected apps");
+    keychain.readable = true;
+    expect(await loadTokens(m.ctx)).toBeNull();
+  });
+});
+
 describe("where the tokens are", () => {
-  const credentials = (home: string) => join(home, ".hala", "credentials");
+  describe("on Windows", () => {
+    it("the Credential Manager, which logout empties", async () => {
+      const m = machine({ platform: "win32" });
+      const saved = new Map<string, string>();
+      vi.stubGlobal("Bun", {
+        secrets: {
+          get: async ({ service }: { service: string }) => saved.get(service) ?? null,
+          set: async ({ service, value }: { service: string; value: string }) => void saved.set(service, value),
+          delete: async ({ service }: { service: string }) => saved.delete(service),
+        },
+      });
+      onTestFinished(() => void vi.unstubAllGlobals());
+      await logIn(m.ctx);
+      expect(saved.size).toBe(1);
+      expect(existsSync(credentials(m.home))).toBe(false);
+      expect(await loadTokens(m.ctx)).toMatchObject({ accessToken: "access-1" });
+      m.routes[REVOKE] = () => new Response();
+      expect(await m.hala("logout")).toBe(0);
+      expect(saved.size).toBe(0);
+    });
+
+    it("the file when the Credential Manager fails", async () => {
+      const m = machine({ platform: "win32" });
+      const fail = async () => {
+        throw new Error("no");
+      };
+      vi.stubGlobal("Bun", { secrets: { get: fail, set: fail, delete: fail } });
+      onTestFinished(() => void vi.unstubAllGlobals());
+      await logIn(m.ctx);
+      expect(existsSync(credentials(m.home))).toBe(true);
+      expect(await loadTokens(m.ctx)).toMatchObject({ accessToken: "access-1" });
+    });
+  });
+
+  it.each(["", "Cannot autolaunch D-Bus without X11 $DISPLAY"])("nowhere on Linux when secret-tool says %j", async (stderr) => {
+    const m = machine();
+    m.commands["secret-tool"] = () => ({ code: 1, stderr });
+    expect(await m.hala("auth", "header")).toBe(2);
+  });
 
   it("a file only its owner reads, without a keychain", async () => {
     const m = machine();

@@ -47,6 +47,8 @@ export function machine({ locale = "en" as Locale, platform = "linux" as NodeJS.
     },
     openBrowser: async (url) => opened.push(url) > 0,
     sleep: async (ms) => slept.push(ms),
+    elapsed: () => 0,
+    detach: (args) => hala(...args),
     self: ["/opt/hala"],
     out: (line) => out.push(line),
     err: (line) => err.push(line),
