@@ -1,8 +1,10 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { readSkill } from "../src/publish.ts";
 import { releaseBase } from "./release-base.ts";
@@ -30,6 +32,49 @@ describe("the release of the base plugin (AC-14.1)", () => {
   it("fails when the Library refuses it", async () => {
     const send = async () => Response.json({ code: "validation_failed" }, { status: 400 });
     await expect(releaseBase("0.2.0", zip, "t", send as typeof fetch)).rejects.toThrow("400");
+  });
+});
+
+describe("the install.sh of a release", () => {
+  const workflow = readFileSync(new URL("../../../.github/workflows/release.yml", import.meta.url), "utf8");
+  const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+  const pathsIn = (command: string) =>
+    workflow.split("\n").find((line) => line.includes(command))?.match(/\S*install\.sh/g);
+
+  function checkout(files: Record<string, string>): string {
+    const root = mkdtempSync(join(tmpdir(), "hala-"));
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, "dist"));
+    for (const [path, text] of Object.entries(files)) writeFileSync(join(root, path), text);
+    return root;
+  }
+
+  it("goes to the Library as one file, the same as the one in the GitHub release", async () => {
+    const [attached = ""] = pathsIn("gh release create") ?? [];
+    expect(pathsIn("release-base.ts")).toEqual([attached]);
+    const root = checkout({ [attached]: "#!/bin/sh\r\necho 'xin chào'\n" });
+    let form = new FormData();
+    const send = async (_url: string, init: RequestInit) => {
+      // What the Library gets, after the encoding of multipart.
+      form = await new Response(init.body).formData();
+      return Response.json({});
+    };
+    await releaseBase("0.2.0", Buffer.from("zip"), "t", send as typeof fetch, readFileSync(join(root, attached)));
+    const parts = form.getAll("install_sh") as File[];
+    expect(parts.map(({ name }) => name)).toEqual(["install.sh"]);
+    expect(sha256(await (parts[0] as File).bytes())).toBe(sha256(readFileSync(join(root, attached))));
+  });
+
+  it("stops the release when it is missing", () => {
+    const script = fileURLToPath(new URL("./release-base.ts", import.meta.url));
+    const { status, stderr } = spawnSync("bun", [script, "0.2.0", "dist/hala.zip", "dist/install.sh"], {
+      cwd: checkout({ "dist/hala.zip": "zip" }),
+      encoding: "utf8",
+      // A dead proxy: whatever breaks, this test sends nothing to the Library.
+      env: { ...process.env, LIBRARY_RELEASE_TOKEN: "t", HTTPS_PROXY: "http://127.0.0.1:9" },
+    });
+    expect(status).toBe(1);
+    expect(stderr).toMatch(/ENOENT.*dist\/install\.sh/);
   });
 });
 
