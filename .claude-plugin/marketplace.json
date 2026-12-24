@@ -1,0 +1,15 @@
+{
+  "name": "halagames",
+  "owner": { "name": "Halagames" },
+  "metadata": {
+    "description": "Hala Platform base plugin: the Hala Library skills, for Claude Desktop and Claude Code without the hala CLI."
+  },
+  "plugins": [
+    {
+      "name": "hala",
+      "source": "./plugins/hala",
+      "description": "Search the Hala Library, write and send skills and docs to it, and follow your proposals.",
+      "category": "productivity"
+    }
+  ]
+}
