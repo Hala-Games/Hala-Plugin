@@ -1,0 +1,7 @@
+{
+  "name": "hala",
+  "version": "0.0.1",
+  "description": "Halagames base plugin: Hala Library skills and the hala CLI.",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}
