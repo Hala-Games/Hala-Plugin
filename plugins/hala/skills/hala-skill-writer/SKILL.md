@@ -38,7 +38,11 @@ Các bước, viết cho agent làm theo.
 - `name`: khớp `^[a-z][a-z0-9-]{1,63}$`, trùng tên thư mục, chưa ai dùng trong Thư viện.
 - `description`: 20–1.024 ký tự. Agent chỉ đọc dòng này để quyết định có dùng skill không, nên phải nói cả việc làm lẫn lúc dùng.
 - Tối đa 200 file, 5 MB. Không symlink, không đường dẫn tuyệt đối hay `..`, không file ẩn ngoài `.claude-plugin`.
-- Không có secret, mật khẩu, dữ liệu cá nhân hay dữ liệu thật. Ví dụ dùng dữ liệu giả.
+- Không có secret, mật khẩu, dữ liệu cá nhân hay dữ liệu thật. Ví dụ dùng dữ liệu giả, và dữ liệu giả cũng không được giống dữ liệu thật, vì bộ kiểm của Thư viện chặn theo dạng:
+  - Email: dùng `ten.vi.du@halagames.com`. Mọi domain khác bị chặn, kể cả `example.com`.
+  - ID: UUID giả để lẫn chữ cái ở nhóm cuối, ví dụ `4f0c2a7e-5b1d-4e3f-8a6c-b2d4f6a8c0e1`. Tránh dãy 12 chữ số bắt đầu bằng 0 (giống CCCD) và dãy 13–19 chữ số (giống số thẻ).
+  - Số điện thoại: viết `<số điện thoại>`, không viết số.
+  - Khoá và mật khẩu: viết `<API_KEY>`, không viết chuỗi giống khoá thật.
 - Frontmatter chỉ dùng `name` và `description` để chạy được trên cả Claude và Codex.
 
 ## 4. Viết cho tốt
@@ -51,4 +55,4 @@ Các bước, viết cho agent làm theo.
 
 ## 5. Kiểm lại
 
-Đọc lại theo mục 3, thử 2–3 câu người dùng hay nói xem `description` có khớp không. Người dùng muốn gửi lên Thư viện thì dùng skill `hala-publish`.
+Chạy `hala check <thư mục>` nếu máy có lệnh `hala`: lệnh kiểm như Thư viện, không cần đăng nhập, không gửi gì. Sửa tới khi hết lỗi. Rồi đọc lại theo mục 3, thử 2–3 câu người dùng hay nói xem `description` có khớp không. Người dùng muốn gửi lên Thư viện thì dùng skill `hala-publish`.
