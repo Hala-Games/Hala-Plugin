@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 import { accessToken, accessTokenInTime, authorized, login, logout, serverError } from "./auth.ts";
 import { claudePlugins, setupClaude } from "./claude.ts";
 import { API_URL, CliError, type Context } from "./context.ts";
-import { publish } from "./publish.ts";
+import { check, publish } from "./publish.ts";
 import { scheduleSync } from "./schedule.ts";
 import { hasCodex, readState, sync } from "./sync.ts";
 import { canKeepTokens } from "./token-store.ts";
@@ -39,6 +39,7 @@ function parse(args: string[], ctx: Context, version: string): (() => Promise<vo
   if (command === "publish" && folder && positionals.length === 2) {
     return () => publish(ctx, resolve(folder), values);
   }
+  if (command === "check" && folder && positionals.length === 2) return () => check(ctx, resolve(folder));
   if (values.version) return async () => ctx.out(version);
   if (values.help) return async () => ctx.out(ctx.t("usage"));
   switch (positionals.join(" ")) {

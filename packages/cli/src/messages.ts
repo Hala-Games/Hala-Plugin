@@ -10,6 +10,7 @@ const en = {
   setup claude           add the Library to Claude Code
   setup codex            sync now, then every hour
   sync                   bring the plugins up to date
+  check <folder>         check a skill before you publish it, no login needed
   publish <folder> --space <space> --clearance <1|2|3> [--note <text>]
   publish <folder> --item <skill> [--note <text>]
                          propose a skill, or a change to one
@@ -77,6 +78,9 @@ const en = {
   findHidden: "hidden files are not allowed",
   findSymlink: "symbolic links are not allowed",
   findSecret: "looks like a secret ({kind})",
+  findPersonal: "looks like personal data ({kind})",
+  checkFailed: "Fix these before you publish:",
+  checkPassed: "Nothing here would block the proposal ({count} files).",
   api_clearance_above_user: "The clearance is above yours.",
   api_proposal_open: "You already have an open proposal for this skill, or 20 open ones.",
   api_proposal_stale: "The skill has a newer version. Start again from it.",
@@ -97,6 +101,7 @@ const vi: Record<keyof typeof en, string> = {
   setup claude           thêm Thư viện vào Claude Code
   setup codex            đồng bộ ngay, sau đó mỗi giờ
   sync                   cập nhật các plugin
+  check <thư mục>        kiểm skill trước khi gửi, không cần đăng nhập
   publish <thư mục> --space <kho> --clearance <1|2|3> [--note <ghi chú>]
   publish <thư mục> --item <skill> [--note <ghi chú>]
                          đề xuất skill mới, hoặc đề xuất sửa skill
@@ -164,6 +169,9 @@ const vi: Record<keyof typeof en, string> = {
   findHidden: "không nhận file ẩn",
   findSymlink: "không nhận symlink",
   findSecret: "giống secret ({kind})",
+  findPersonal: "giống dữ liệu cá nhân ({kind})",
+  checkFailed: "Cần sửa trước khi gửi:",
+  checkPassed: "Không có gì khiến đề xuất bị chặn ({count} file).",
   api_clearance_above_user: "Cấp đề xuất cao hơn cấp của bạn.",
   api_proposal_open: "Bạn đã có một đề xuất mở cho skill này, hoặc đã đủ 20 đề xuất mở.",
   api_proposal_stale: "Skill đã có bản mới hơn. Hãy sửa lại từ bản đó.",
