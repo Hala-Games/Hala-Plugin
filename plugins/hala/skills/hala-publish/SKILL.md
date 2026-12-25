@@ -20,7 +20,9 @@ Với skill, chạy lệnh kiểm trước. Lệnh không cần đăng nhập v�
 hala check <thư mục>
 ```
 
-Thoát 0 là không có lỗi chặn. Thoát 1 kèm danh sách `file:dòng` là các chỗ phải sửa. Lệnh in ra cách dùng thay vì kết quả nghĩa là bản `hala` cũ, chưa có `check`: tự đọc hết các file theo danh sách dưới. Bài thì luôn tự đọc.
+Shell không tìm thấy lệnh `hala` thì thay nó bằng `sh <gốc plugin>/scripts/hala` (Windows: `<gốc plugin>\scripts\hala.cmd`); gốc plugin là hai cấp trên thư mục của skill này.
+
+Thoát 0 là không có lỗi chặn. Thoát 1 kèm danh sách `file:dòng` là các chỗ phải sửa. Không chạy được `hala`, hoặc lệnh in ra cách dùng thay vì kết quả (bản cũ, chưa có `check`): tự đọc hết các file theo danh sách dưới. Bài thì luôn tự đọc.
 
 Dừng lại và báo người dùng nếu có một trong các lỗi sau. Không tự xoá hay che nội dung của họ. File do chính bạn vừa viết cho họ thì sửa rồi kiểm lại.
 
@@ -39,22 +41,67 @@ Sửa một mục đã có thì bỏ qua kho và cấp: đề xuất giữ kho v
 
 ## 4. Gửi
 
-| Việc | Tool |
-| --- | --- |
-| Bài mới | `library_propose_doc` |
-| Skill mới | `library_propose_skill`, `files` là đường dẫn tính từ thư mục skill và nội dung base64 |
-| Sửa mục đã có | `library_propose_change` với `slug` và `note` nói đã sửa gì |
+Bài thì gọi tool: bài mới dùng `library_propose_doc`, sửa bài đã có dùng `library_propose_change` với `slug` và `note` nói đã sửa gì.
 
-Gửi skill qua tool nghĩa là bạn phải tự viết lại mọi file thành base64, nên chỉ dùng khi tổng file dưới khoảng 20 KB. Lớn hơn, hoặc tool trả `payload_too_large`, thì dùng CLI:
+Skill thì gửi bằng link tải lên một lần. Người dùng không phải đăng nhập gì thêm.
 
-```sh
-hala publish <thư mục> --space <kho> --clearance <1|2|3> --note "<ghi chú>"
-hala publish <thư mục> --item <slug> --note "<ghi chú>"
-```
+1. Nén thư mục vào một thư mục tạm, `SKILL.md` nằm ở gốc zip. Ghi lại đường dẫn zip được in ra.
 
-Shell không tìm thấy lệnh `hala` thì thay nó bằng `sh <gốc plugin>/scripts/hala` (Windows: `<gốc plugin>\scripts\hala.cmd`); gốc plugin là hai cấp trên thư mục của skill này. CLI báo cần đăng nhập thì nhờ người dùng chạy `hala login`.
+   ```sh
+   zip="$(mktemp -d)/skill.zip"
+   (cd "<thư mục>" && zip -qrD "$zip" . -x .git '.git/*' '*/.git/*' .DS_Store '*/.DS_Store') && echo "$zip"
+   ```
 
-Đang chạy trên máy khác máy của người dùng (phiên cloud) thì không đăng nhập hộ họ. Nén thư mục thành zip có `SKILL.md` ở gốc, đưa file cho họ và chỉ chỗ gửi: Thư viện trên hub › **Gửi đề xuất** › **Skill**, kèm kho, cấp và ghi chú đã chốt.
+   Máy không có `zip`: vào thư mục skill, chạy `python3 -m zipfile -c <zip> SKILL.md <từng file và thư mục khác ở gốc>`.
+
+   Windows (PowerShell). Không dùng `Compress-Archive`: bản cũ ghi đường dẫn bằng `\`.
+
+   ```powershell
+   $zip = Join-Path $env:TEMP "skill-$(New-Guid).zip"
+   tar.exe -a -c -f $zip -C "<thư mục>" --exclude .git --exclude .DS_Store (Get-ChildItem -Name "<thư mục>"); $zip
+   ```
+
+2. Người dùng đã đồng ý nội dung, kho và cấp thì mới gọi `library_create_upload`. Gọi khi zip đã sẵn sàng, ngay trước bước 3: link chỉ sống 10 phút và dùng một lần.
+   - Skill mới: `space`, `clearance`, và `note` nếu có.
+   - Sửa skill đã có: `slug` và `note` nói đã sửa gì, không truyền `space` hay `clearance`.
+
+   Zip lớn hơn `max_bytes` thì dừng và báo người dùng.
+
+3. Tải zip lên `upload_url` vừa nhận:
+
+   ```sh
+   curl --fail-with-body -X POST -H "Content-Type: application/zip" --data-binary @<zip> "<upload_url>"
+   ```
+
+   Windows: gọi `curl.exe`, vì `curl` trong PowerShell có thể là lệnh khác, và đặt `"@<zip>"` trong dấu nháy:
+
+   ```powershell
+   curl.exe --fail-with-body -X POST -H "Content-Type: application/zip" --data-binary "@<zip>" "<upload_url>"
+   ```
+
+4. Đọc `status` trong JSON trả về rồi báo theo mục 5. Xong thì xoá zip tạm.
+
+Ai có `upload_url` cũng gửi được dưới tên người dùng. Không in nó ra cho người dùng, không ghi vào file.
+
+Tải lên lỗi:
+
+- 404 `upload_not_found`: link hết hạn hoặc đã dùng. Gọi `library_list_my_contributions` trước. Đề xuất đã có ở đó thì báo kết quả, không gửi lại. Chưa có thì lấy link mới và tải lại, tối đa 1 lần.
+- Mất kết nối giữa chừng, hết giờ hoặc lỗi 5xx: cũng gọi `library_list_my_contributions` trước khi gửi lại bằng bất cứ đường nào, để không tạo hai đề xuất.
+
+### Đường dự phòng
+
+Lấy đường đầu tiên hợp với tình huống:
+
+1. Chat không chạy được lệnh và tổng file dưới khoảng 20 KB: `library_propose_skill` cho skill mới, `library_propose_change` với `slug` và `note` cho skill đã có. `files` là đường dẫn tính từ thư mục skill và nội dung base64.
+2. Không có tool `library_create_upload`, hoặc mạng chặn `api.halagames.com`: dùng CLI, gọi `hala` như ở mục 2.
+
+   ```sh
+   hala publish <thư mục> --space <kho> --clearance <1|2|3> --note "<ghi chú>"
+   hala publish <thư mục> --item <slug> --note "<ghi chú>"
+   ```
+
+   CLI báo cần đăng nhập thì nhờ người dùng chạy `hala login`. Đang chạy trên máy khác máy của người dùng (phiên cloud) thì không đăng nhập hộ họ, sang đường 3.
+3. Còn lại: đưa zip cho người dùng, kèm kho, cấp và ghi chú đã chốt, và chỗ gửi: https://hub.halagames.com/library/propose › **Skill**. Sửa skill đã có thì gửi ở https://hub.halagames.com/library/items/<slug>/propose. Chat không tạo được zip thì nhờ họ tự nén thư mục, `SKILL.md` ở gốc.
 
 ## 5. Báo kết quả
 

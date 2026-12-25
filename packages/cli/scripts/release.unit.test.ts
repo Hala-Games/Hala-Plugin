@@ -93,6 +93,15 @@ describe("the skills of the base plugin", () => {
     for (const [, host] of text.matchAll(/https?:\/\/([^/\s"'`)]+)/g)) expect(host).toMatch(/(^|\.)halagames\.com$/);
   });
 
+  it("hala-publish sends by upload link, and asks for a login only as a fallback", () => {
+    const text = readFileSync(join(plugin, "skills", "hala-publish", "SKILL.md"), "utf8");
+    const [main = "", fallback = ""] = text.split("### Đường dự phòng");
+    expect(main).toContain("library_create_upload");
+    expect(main).toContain("--data-binary");
+    expect(main).not.toContain("hala login");
+    expect(fallback).toContain("hala login");
+  });
+
   it("come with the MCP server of Halagames", () => {
     const { mcpServers } = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"));
     expect(mcpServers).toEqual({ halagames: { type: "http", url: "https://mcp.halagames.com/mcp" } });
