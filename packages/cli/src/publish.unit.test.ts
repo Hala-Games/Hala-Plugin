@@ -59,6 +59,10 @@ describe("hala publish", () => {
     ["a short description", { "SKILL.md": SKILL_MD.replace(/description: .*/, "description: Short") }, "it has 5"],
     ["a hidden file", { ".env": "A=1" }, ".env: hidden files are not allowed"],
     ["a secret", { "docs/a.md": "one\nkey: sk-live-0000\n" }, "docs/a.md:2: looks like a secret (api_key)"],
+    ["an email", { "docs/a.md": "one\nmail someone@example.com\n" }, "docs/a.md:2: looks like personal data (email)"],
+    ["a phone number", { "docs/a.md": "0912 345 678" }, "looks like personal data (phone)"],
+    ["a citizen ID", { "docs/a.md": "id-001099000001" }, "looks like personal data (citizen_id)"],
+    ["a card number", { "docs/a.md": "4111 1111 1111 1111" }, "looks like personal data (card)"],
     ["over 5 MB", { "big.txt": "x".repeat(5 * 1024 * 1024 + 1) }, "the folder is over 5 MB"],
     [
       "over 200 files",
@@ -71,6 +75,16 @@ describe("hala publish", () => {
     expect(await m.hala("publish", skill(m, files), ...PLACE)).toBe(1);
     expect(m.err.join("\n")).toContain(message);
     expect(m.err.join("\n")).not.toContain("sk-live-0000");
+    expect(m.requests).toEqual([]);
+  });
+
+  it("checks a skill without a login", async () => {
+    const m = machine();
+    const harmless = "a@halagames.com logo@2x.png 4f0c0000-0000-4000-8000-000000000001 4111111111111112 202612231030";
+    expect(await m.hala("check", skill(m, { "a.md": harmless }))).toBe(0);
+    expect(m.out).toEqual(["Nothing here would block the proposal (2 files)."]);
+    expect(await m.hala("check", skill(m, { "b.md": "0912345678" }))).toBe(1);
+    expect(m.err).toEqual(["Fix these before you publish:\n  b.md:1: looks like personal data (phone)"]);
     expect(m.requests).toEqual([]);
   });
 

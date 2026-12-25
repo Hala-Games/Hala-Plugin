@@ -7,6 +7,7 @@ import { authorized } from "./auth.ts";
 import { API_URL, CliError, type Context, HUB_URL } from "./context.ts";
 import { isObject } from "./files.ts";
 import type { MessageKey } from "./messages.ts";
+import { PERSONAL_DATA } from "./personal-data.ts";
 import { type ZipEntry, zip } from "./zip.ts";
 
 type Finding = { key: MessageKey; path: string | null; line: number | null; params?: Record<string, string | number> };
@@ -70,6 +71,12 @@ export async function readSkill(folder: string): Promise<{ files: ZipEntry[]; fi
           add("findSecret", path, text.slice(0, index).split("\n").length, { kind });
         }
       }
+      for (const [kind, pattern, isPersonal] of PERSONAL_DATA) {
+        for (const match of text.matchAll(pattern)) {
+          if (isPersonal && !isPersonal(match)) continue;
+          add("findPersonal", path, text.slice(0, match.index).split("\n").length, { kind });
+        }
+      }
     }
     return true;
   };
@@ -104,21 +111,35 @@ function checkFrontmatter(
 
 export type PublishOptions = { space?: string; clearance?: string; item?: string; note?: string };
 
-/** `POST /library/proposals`, for a skill too large for the MCP tools (E-05.1). */
-export async function publish(ctx: Context, folder: string, options: PublishOptions): Promise<void> {
-  const { space, item, note } = options;
+async function requireFolder(ctx: Context, folder: string): Promise<void> {
   if (!(await stat(folder).catch(() => null))?.isDirectory()) {
     throw new CliError(ctx.t("publishFolder", { path: folder }));
   }
+}
+
+async function readCleanSkill(ctx: Context, folder: string, title: MessageKey): Promise<ZipEntry[]> {
+  const { files, findings } = await readSkill(folder);
+  if (findings.length === 0) return files;
+  const lines = findings.map(({ path, line, key, params }) => `  ${where(path, line)}${ctx.t(key, params)}`);
+  throw new CliError([ctx.t(title), ...lines].join("\n"));
+}
+
+/** The checks of `publish`, without a login and without sending anything. */
+export async function check(ctx: Context, folder: string): Promise<void> {
+  await requireFolder(ctx, folder);
+  const files = await readCleanSkill(ctx, folder, "checkFailed");
+  ctx.out(ctx.t("checkPassed", { count: files.length }));
+}
+
+/** `POST /library/proposals`, for a skill too large for the MCP tools (E-05.1). */
+export async function publish(ctx: Context, folder: string, options: PublishOptions): Promise<void> {
+  const { space, item, note } = options;
+  await requireFolder(ctx, folder);
   if (!item && !(space && options.clearance)) throw new CliError(ctx.t("publishSpace"));
   if (options.clearance && !/^[123]$/.test(options.clearance)) throw new CliError(ctx.t("publishClearance"));
   const clearance = options.clearance ? Number(options.clearance) : undefined;
 
-  const { files, findings } = await readSkill(folder);
-  if (findings.length > 0) {
-    const lines = findings.map(({ path, line, key, params }) => `  ${where(path, line)}${ctx.t(key, params)}`);
-    throw new CliError([ctx.t("publishBlocked"), ...lines].join("\n"));
-  }
+  const files = await readCleanSkill(ctx, folder, "publishBlocked");
 
   const form = new FormData();
   form.append("meta", JSON.stringify({ space, clearance, item, note, submit: true }));
