@@ -91,6 +91,7 @@ Tải lên lỗi:
 
 - 404 `upload_not_found`: link hết hạn hoặc đã dùng. Gọi `library_list_my_contributions` trước. Đề xuất đã có ở đó thì báo kết quả, không gửi lại. Chưa có thì lấy link mới và tải lại, tối đa 1 lần.
 - Mất kết nối giữa chừng, hết giờ hoặc lỗi 5xx: cũng gọi `library_list_my_contributions` trước khi gửi lại bằng bất cứ đường nào, để không tạo hai đề xuất.
+- Không gọi được `library_list_my_contributions`: chưa biết đề xuất đã có hay chưa, nên không tự gửi lại. Sang đường dự phòng 3, và dặn người dùng xem https://hub.halagames.com/library/my trước: đã có đề xuất này ở đó thì không gửi nữa.
 
 ### Đường dự phòng
 
@@ -104,7 +105,7 @@ Lấy đường đầu tiên hợp với tình huống:
    hala publish <thư mục> --item <slug> --note "<ghi chú>"
    ```
 
-   CLI báo cần đăng nhập thì nhờ người dùng chạy `hala login`. Đang chạy trên máy khác máy của người dùng (phiên cloud) thì không đăng nhập hộ họ, sang đường 3. CLI báo không kết nối được máy chủ thì gọi `library_list_my_contributions` như trên; chưa có đề xuất thì sang đường 3.
+   CLI báo cần đăng nhập thì nhờ người dùng chạy `hala login`. Đang chạy trên máy khác máy của người dùng (phiên cloud) thì không đăng nhập hộ họ, sang đường 3. CLI báo không kết nối được máy chủ thì kiểm đề xuất như ở "Tải lên lỗi"; chưa có, hoặc không kiểm được, thì sang đường 3.
 3. Còn lại, kể cả khi mạng chặn `api.halagames.com` (CLI cũng gọi máy chủ này): đưa zip cho người dùng, kèm kho, cấp và ghi chú đã chốt, và chỗ gửi: https://hub.halagames.com/library/propose › **Skill**. Sửa skill đã có thì gửi ở https://hub.halagames.com/library/items/<slug>/propose. Chat không tạo được zip thì nhờ họ tự nén thư mục, `SKILL.md` ở gốc.
 
 ## 5. Báo kết quả
