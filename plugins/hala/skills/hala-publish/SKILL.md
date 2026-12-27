@@ -52,7 +52,11 @@ Skill thì gửi bằng link tải lên một lần. Người dùng không phả
    (cd "<thư mục>" && zip -qrD "$zip" . -x .git '.git/*' '*/.git/*' .DS_Store '*/.DS_Store') && echo "$zip"
    ```
 
-   Máy không có `zip`: vào thư mục skill, chạy `python3 -m zipfile -c <zip> SKILL.md <từng file và thư mục khác ở gốc>`.
+   Máy không có `zip`:
+
+   ```sh
+   python3 -c 'import shutil, sys, tempfile; t = tempfile.mkdtemp(); shutil.copytree(sys.argv[1], t + "/skill", ignore=shutil.ignore_patterns(".git", ".DS_Store")); print(shutil.make_archive(t + "/skill", "zip", t + "/skill")); shutil.rmtree(t + "/skill")' "<thư mục>"
+   ```
 
    Windows (PowerShell). Không dùng `Compress-Archive`: bản cũ ghi đường dẫn bằng `\`.
 
@@ -70,16 +74,16 @@ Skill thì gửi bằng link tải lên một lần. Người dùng không phả
 3. Tải zip lên `upload_url` vừa nhận:
 
    ```sh
-   curl --fail-with-body -X POST -H "Content-Type: application/zip" --data-binary @<zip> "<upload_url>"
+   curl -w "\n%{http_code}\n" -X POST -H "Content-Type: application/zip" --data-binary @<zip> "<upload_url>"
    ```
 
    Windows: gọi `curl.exe`, vì `curl` trong PowerShell có thể là lệnh khác, và đặt `"@<zip>"` trong dấu nháy:
 
    ```powershell
-   curl.exe --fail-with-body -X POST -H "Content-Type: application/zip" --data-binary "@<zip>" "<upload_url>"
+   curl.exe -w "\n%{http_code}\n" -X POST -H "Content-Type: application/zip" --data-binary "@<zip>" "<upload_url>"
    ```
 
-4. Đọc `status` trong JSON trả về rồi báo theo mục 5. Xong thì xoá zip tạm.
+4. Dòng cuối in ra là mã HTTP; `curl` vẫn thoát 0 khi mã là 4xx hay 5xx. Mã 2xx thì đọc `status` trong JSON trả về rồi báo theo mục 5. Xong thì xoá zip tạm.
 
 Ai có `upload_url` cũng gửi được dưới tên người dùng. Không in nó ra cho người dùng, không ghi vào file.
 
@@ -87,21 +91,22 @@ Tải lên lỗi:
 
 - 404 `upload_not_found`: link hết hạn hoặc đã dùng. Gọi `library_list_my_contributions` trước. Đề xuất đã có ở đó thì báo kết quả, không gửi lại. Chưa có thì lấy link mới và tải lại, tối đa 1 lần.
 - Mất kết nối giữa chừng, hết giờ hoặc lỗi 5xx: cũng gọi `library_list_my_contributions` trước khi gửi lại bằng bất cứ đường nào, để không tạo hai đề xuất.
+- Không gọi được `library_list_my_contributions`: chưa biết đề xuất đã có hay chưa, nên không tự gửi lại. Sang đường dự phòng 3, và dặn người dùng xem https://hub.halagames.com/library/my trước: đã có đề xuất này ở đó thì không gửi nữa.
 
 ### Đường dự phòng
 
 Lấy đường đầu tiên hợp với tình huống:
 
 1. Chat không chạy được lệnh và tổng file dưới khoảng 20 KB: `library_propose_skill` cho skill mới, `library_propose_change` với `slug` và `note` cho skill đã có. `files` là đường dẫn tính từ thư mục skill và nội dung base64.
-2. Không có tool `library_create_upload`, hoặc mạng chặn `api.halagames.com`: dùng CLI, gọi `hala` như ở mục 2.
+2. Không có tool `library_create_upload`: dùng CLI, gọi `hala` như ở mục 2.
 
    ```sh
    hala publish <thư mục> --space <kho> --clearance <1|2|3> --note "<ghi chú>"
    hala publish <thư mục> --item <slug> --note "<ghi chú>"
    ```
 
-   CLI báo cần đăng nhập thì nhờ người dùng chạy `hala login`. Đang chạy trên máy khác máy của người dùng (phiên cloud) thì không đăng nhập hộ họ, sang đường 3.
-3. Còn lại: đưa zip cho người dùng, kèm kho, cấp và ghi chú đã chốt, và chỗ gửi: https://hub.halagames.com/library/propose › **Skill**. Sửa skill đã có thì gửi ở https://hub.halagames.com/library/items/<slug>/propose. Chat không tạo được zip thì nhờ họ tự nén thư mục, `SKILL.md` ở gốc.
+   CLI báo cần đăng nhập thì nhờ người dùng chạy `hala login`. Đang chạy trên máy khác máy của người dùng (phiên cloud) thì không đăng nhập hộ họ, sang đường 3. CLI báo không kết nối được máy chủ thì kiểm đề xuất như ở "Tải lên lỗi"; chưa có, hoặc không kiểm được, thì sang đường 3.
+3. Còn lại, kể cả khi mạng chặn `api.halagames.com` (CLI cũng gọi máy chủ này): đưa zip cho người dùng, kèm kho, cấp và ghi chú đã chốt, và chỗ gửi: https://hub.halagames.com/library/propose › **Skill**. Sửa skill đã có thì gửi ở https://hub.halagames.com/library/items/<slug>/propose. Chat không tạo được zip thì nhờ họ tự nén thư mục, `SKILL.md` ở gốc.
 
 ## 5. Báo kết quả
 

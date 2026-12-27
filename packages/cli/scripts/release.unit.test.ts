@@ -102,6 +102,23 @@ describe("the skills of the base plugin", () => {
     expect(fallback).toContain("hala login");
   });
 
+  it("hala-publish zips without .git and .DS_Store on a machine that has no zip", () => {
+    const text = readFileSync(join(plugin, "skills", "hala-publish", "SKILL.md"), "utf8");
+    const script = /python3 -c '([^']+)'/.exec(text)?.[1] ?? "";
+    const root = mkdtempSync(join(tmpdir(), "hala-"));
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+    const skill = join(root, "my skill");
+    for (const folder of ["", "docs/"]) {
+      mkdirSync(join(skill, folder, ".git"), { recursive: true });
+      for (const file of [".git/config", ".DS_Store", "SKILL.md"]) writeFileSync(join(skill, folder, file), "x");
+    }
+    const env = { ...process.env, TMPDIR: root };
+    const { stdout } = spawnSync("python3", ["-c", script, skill], { encoding: "utf8", env });
+    const list = "import sys, zipfile; print(*zipfile.ZipFile(sys.argv[1]).namelist(), sep='\\n')";
+    const names = spawnSync("python3", ["-c", list, stdout.trim()], { encoding: "utf8" }).stdout.trim().split("\n");
+    expect(names.filter((name) => !name.endsWith("/")).toSorted()).toEqual(["SKILL.md", "docs/SKILL.md"]);
+  });
+
   it("come with the MCP server of Halagames", () => {
     const { mcpServers } = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"));
     expect(mcpServers).toEqual({ halagames: { type: "http", url: "https://mcp.halagames.com/mcp" } });
